@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-5: + Обрані (п.1-п.5 ТЗ)
+/* Картотека Ріка і Морті — Крок 1-6: всі обов'язкові пункти (п.1-п.6 ТЗ)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -35,6 +35,14 @@ function saveFavorites() {
     localStorage.setItem("favorites", JSON.stringify(state.favorites));
   } catch {
     // ignore quota errors — стан все одно в пам'яті
+  }
+}
+
+function saveNotes() {
+  try {
+    localStorage.setItem("notes", JSON.stringify(state.notes));
+  } catch {
+    // ignore quota errors
   }
 }
 
@@ -117,8 +125,7 @@ function render() {
   // очищення без innerHTML
   while (app.firstChild) app.removeChild(app.firstChild);
 
-  // Панель керування: ФУНДАМЕНТ — створюємо форму, пошук, пагінацію, чекбокс, форму нотатки.
-  // Логіку для них додамо в наступних кроках (п.3, п.4, п.5, п.6).
+  // Панель керування: пошук (п.3), пагінація (п.4), фільтр обраних (п.5), нотатка (п.6)
   app.appendChild(buildControls());
 
   if (state.loading) {
@@ -223,10 +230,25 @@ function buildControls() {
   noteBtn.textContent = "Зберегти";
   noteForm.appendChild(noteInput);
   noteForm.appendChild(noteBtn);
-  // TODO крок 5: submit -> валідація, save в state.notes + localStorage (preventDefault)
+  // п.6: зберігає текст для обраної картки; порожній -> <p class="error">
   noteForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    // TODO: п.6
+    const value = new FormData(noteForm).get("note");
+    const text = typeof value === "string" ? value.trim() : "";
+    if (!text) {
+      state.noteError = "Введіть нотатку";
+      render();
+      return;
+    }
+    if (!state.selectedId) {
+      state.noteError = "Оберіть картку для нотатки";
+      render();
+      return;
+    }
+    state.notes[state.selectedId] = text;
+    saveNotes();
+    state.noteError = null;
+    render();
   });
   controls.appendChild(noteForm);
 
