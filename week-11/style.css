@@ -1,0 +1,50 @@
+/* week-11/style.css — база (за бажанням за ТЗ) */
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  padding: 16px;
+  background: #f6f7fb;
+  color: #1a1a1a;
+}
+h1 { margin: 0 0 12px; }
+#app { max-width: 960px; }
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.controls form { display: flex; gap: 8px; }
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.card {
+  background: #fff;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 10px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.card img { width: 100%; border-radius: 8px; display: block; }
+.card .name { font-weight: 700; margin-top: 8px; }
+.card .meta { font-size: 13px; opacity: .75; }
+.card.selected { border-color: #4f46e5; }
+.card.favorite { box-shadow: 0 0 0 2px #f59e0b; }
+.card .note {
+  margin-top: 8px;
+  font-size: 13px;
+  background: #fef9c3;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.loading { font-style: italic; }
+.error { color: #b91c1c; }
+.empty { color: #555; }
+.fav { margin-top: 8px; }
