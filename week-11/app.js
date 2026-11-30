@@ -1,15 +1,18 @@
-/* Картотека Ріка і Морті — ФУНДАМЕНТ (week-11)
- * Правило: один об'єкт стану + одна функція render().
- * Події лише змінюють state і викликають render().
- * Без innerHTML з даними — тільки createElement / textContent.
+/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-4: статус + #name + random + abort (п.1-п.6 ТЗ + бонуси)
+ * Правила з ТЗ (п.8), яких тримаємось вже зараз:
+ * - один об'єкт стану (state) + одна функція render();
+ * - події лише змінюють state і викликають render();
+ * - без innerHTML з даними — тільки createElement / textContent;
+ * - перевіряємо response.ok / response.status; ловимо помилки try/catch;
+ * - у формах — preventDefault.
  */
 
-const API_BASE = 'https://rickandmortyapi.com/api/character';
+const API_BASE = "https://rickandmortyapi.com/api/character";
 
 // ---------- helpers для localStorage (п.7 ТЗ) ----------
 function loadFavorites() {
   try {
-    const raw = localStorage.getItem('favorites');
+    const raw = localStorage.getItem("favorites");
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -19,11 +22,27 @@ function loadFavorites() {
 
 function loadNotes() {
   try {
-    const raw = localStorage.getItem('notes');
+    const raw = localStorage.getItem("notes");
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+function saveFavorites() {
+  try {
+    localStorage.setItem("favorites", JSON.stringify(state.favorites));
+  } catch {
+    // ignore quota errors — стан все одно в пам'яті
+  }
+}
+
+function saveNotes() {
+  try {
+    localStorage.setItem("notes", JSON.stringify(state.notes));
+  } catch {
+    // ignore quota errors
   }
 }
 
@@ -34,15 +53,16 @@ const state = {
   loading: true,
   error: null, // текст для <p class="error">
   empty: false, // true -> <p class="empty"> (404 на пошук)
-  search: '',
+  search: "",
   selectedId: null, // п.2: обрана картка для нотатки
   favorites: loadFavorites(), // п.5: масив id
   onlyFavorites: false, // п.5: чекбокс
   notes: loadNotes(), // п.6: { id: текст }
   noteError: null, // п.6: "Введіть нотатку"
+  statusFilter: "", // бонус: "", "Alive", "Dead", "unknown" — фільтр на клієнті
 };
 
-let currentController = null; // для бонусу AbortController (поки не використовуємо)
+let currentController = null; // бонус 4: скасування попереднього запиту
 
 // ---------- helper для створення елементів (без innerHTML) ----------
 function el(tag, className, text) {
@@ -53,10 +73,13 @@ function el(tag, className, text) {
 }
 
 // ---------- API (п.1 ТЗ) ----------
+// бонус 4: AbortController — скасовуємо попередній запит при швидкому пошуку/пагінації,
+// щоб старий повільний ответ не затирав новий (демо: Slow 3G + 3 сабміти -> 2 canceled)
 async function fetchCharacters(url) {
-  // скасовуємо попередній запит (заготовка під бонус)
+  // бонус 4: скасовуємо попередній запит при швидкому пошуку/пагінації
   if (currentController) currentController.abort();
-  currentController = new AbortController();
+  const controller = new AbortController();
+  currentController = controller;
 
   state.loading = true;
   state.error = null;
@@ -64,7 +87,7 @@ async function fetchCharacters(url) {
   render();
 
   try {
-    const response = await fetch(url, { signal: currentController.signal });
+    const response = await fetch(url, { signal: controller.signal });
 
     // 404 на пошук — це НЕ помилка мережі, а "порожньо" (п.3)
     if (response.status === 404) {
@@ -75,7 +98,7 @@ async function fetchCharacters(url) {
     }
 
     if (!response.ok) {
-      throw new Error('Помилка завантаження: ' + response.status);
+      throw new Error("Помилка завантаження: " + response.status);
     }
 
     const data = await response.json();
@@ -83,195 +106,350 @@ async function fetchCharacters(url) {
     state.characters = data.results || [];
     state.info = data.info || { next: null, prev: null, pages: 1 };
   } catch (err) {
-    if (err && err.name === 'AbortError') return; // ігноруємо скасований запит
-    state.error = err && err.message ? err.message : 'Сталася помилка';
+    if (err && err.name === "AbortError") return; // ігноруємо скасований запит
+    state.error = err && err.message ? err.message : "Сталася помилка";
     state.characters = [];
   } finally {
-    state.loading = false;
-    render();
+    // бонус 4: старий скасований запит не гасить лоадер нового
+    if (currentController === controller) {
+      state.loading = false;
+      render();
+    }
   }
 }
 
 function buildUrl() {
   // п.3: пошук через ?name=, завжди з першої сторінки
   const params = new URLSearchParams();
-  if (state.search) params.set('name', state.search);
+  if (state.search) params.set("name", state.search);
   const qs = params.toString();
-  return qs ? API_BASE + '?' + qs : API_BASE;
+  return qs ? API_BASE + "?" + qs : API_BASE;
+}
+
+// ---------- бонус: пошук в адресі (#name=...) ----------
+function readSearchFromHash() {
+  try {
+    const hash = window.location.hash.slice(1); // без #
+    const name = new URLSearchParams(hash).get("name");
+    return name ? name.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function writeSearchToHash() {
+  try {
+    const base = window.location.pathname + window.location.search;
+    if (!state.search) {
+      history.replaceState(null, "", base);
+    } else {
+      history.replaceState(
+        null,
+        "",
+        base + "#name=" + encodeURIComponent(state.search),
+      );
+    }
+  } catch {
+    // ignore — хеш не критичний
+  }
+}
+
+// ---------- бонус: випадковий персонаж (/api/character/N) ----------
+async function fetchRandomCharacter() {
+  if (currentController) currentController.abort();
+  const controller = new AbortController();
+  currentController = controller;
+
+  state.loading = true;
+  state.error = null;
+  state.empty = false;
+  render();
+
+  try {
+    const randomId = Math.floor(Math.random() * 826) + 1; // всього 826 персонажів
+    const response = await fetch(API_BASE + "/" + randomId, {
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error("Помилка завантаження: " + response.status);
+    }
+    const data = await response.json();
+    // одиночний персонаж -> показуємо як список з 1 картки, без пагінації
+    state.characters = [data];
+    state.info = { next: null, prev: null, pages: 1 };
+    state.search = "";
+    writeSearchToHash();
+    state.selectedId = null;
+    state.noteError = null;
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    state.error = err && err.message ? err.message : "Сталася помилка";
+    state.characters = [];
+  } finally {
+    if (currentController === controller) {
+      state.loading = false;
+      render();
+    }
+  }
 }
 
 // ---------- RENDER: єдина функція, малює все зі state ----------
 function render() {
-  const app = document.getElementById('app');
+  const app = document.getElementById("app");
   // очищення без innerHTML
   while (app.firstChild) app.removeChild(app.firstChild);
 
-  // Панель керування: ФУНДАМЕНТ — створюємо форму, пошук, пагінацію, чекбокс, форму нотатки.
-  // Логіку для них додамо в наступних кроках (п.3, п.4, п.5, п.6).
-  app.appendChild(renderControls());
+  // Панель керування: пошук (п.3), пагінація (п.4), фільтр обраних (п.5), нотатка (п.6)
+  app.appendChild(buildControls());
 
   if (state.loading) {
-    app.appendChild(el('p', 'loading', 'Завантаження…'));
+    app.appendChild(el("p", "loading", "Завантаження…"));
     return;
   }
 
   if (state.error) {
-    app.appendChild(el('p', 'error', state.error));
+    app.appendChild(el("p", "error", state.error));
     return;
   }
 
   if (state.empty) {
-    app.appendChild(el('p', 'empty', 'Нічого не знайдено'));
+    app.appendChild(el("p", "empty", "Нічого не знайдено"));
     return;
   }
 
-  app.appendChild(renderList());
+  app.appendChild(buildList());
 }
 
 // Панель: search-form, prev/next, only-favorites, note-form
-function renderControls() {
-  const controls = el('div', 'controls');
+function buildControls() {
+  const controls = el("div", "controls");
 
   // --- п.3 Пошук ---
-  const searchForm = document.createElement('form');
-  searchForm.id = 'search-form';
-  const searchInput = document.createElement('input');
-  searchInput.id = 'search';
-  searchInput.type = 'search';
-  searchInput.placeholder = 'Пошук за ім’ям…';
+  const searchForm = document.createElement("form");
+  searchForm.id = "search-form";
+  const searchInput = document.createElement("input");
+  searchInput.id = "search";
+  searchInput.type = "search";
+  searchInput.placeholder = "Пошук за ім’ям…";
   searchInput.value = state.search;
-  const searchBtn = document.createElement('button');
-  searchBtn.type = 'submit';
-  searchBtn.textContent = 'Шукати';
+  const searchBtn = document.createElement("button");
+  searchBtn.type = "submit";
+  searchBtn.textContent = "Шукати";
   searchForm.appendChild(searchInput);
   searchForm.appendChild(searchBtn);
-  // TODO крок 2: submit -> state.search, fetch з ?name= (preventDefault)
-  searchForm.addEventListener('submit', (e) => {
+  // п.3: submit -> запит до API з ?name=, повернення на першу сторінку
+  // бонус: + зберігаємо запит в #name=...
+  searchForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    // TODO: п.3
+    state.search = searchInput.value.trim();
+    state.selectedId = null;
+    state.noteError = null;
+    writeSearchToHash();
+    fetchCharacters(buildUrl());
   });
   controls.appendChild(searchForm);
 
   // --- п.4 Пагінація ---
-  const pager = el('div', 'pager');
-  const prevBtn = document.createElement('button');
-  prevBtn.id = 'prev';
-  prevBtn.type = 'button';
-  prevBtn.textContent = '← Prev';
+  const pager = el("div", "pager");
+  const prevBtn = document.createElement("button");
+  prevBtn.id = "prev";
+  prevBtn.type = "button";
+  prevBtn.textContent = "← Prev";
   prevBtn.disabled = !state.info.prev;
-  const nextBtn = document.createElement('button');
-  nextBtn.id = 'next';
-  nextBtn.type = 'button';
-  nextBtn.textContent = 'Next →';
+  const nextBtn = document.createElement("button");
+  nextBtn.id = "next";
+  nextBtn.type = "button";
+  nextBtn.textContent = "Next →";
   nextBtn.disabled = !state.info.next;
-  // TODO крок 3: кліки -> fetchCharacters(state.info.prev / next)
-  prevBtn.addEventListener('click', () => {
-    // TODO: п.4
+  // п.4: працюють через info.next / info.prev, disabled коли сторінки нема
+  prevBtn.addEventListener("click", () => {
+    if (!state.info.prev) return;
+    state.selectedId = null;
+    state.noteError = null;
+    fetchCharacters(state.info.prev);
   });
-  nextBtn.addEventListener('click', () => {
-    // TODO: п.4
+  nextBtn.addEventListener("click", () => {
+    if (!state.info.next) return;
+    state.selectedId = null;
+    state.noteError = null;
+    fetchCharacters(state.info.next);
   });
   pager.appendChild(prevBtn);
   pager.appendChild(nextBtn);
   controls.appendChild(pager);
 
+  // --- бонус: випадковий персонаж ---
+  const randomBtn = document.createElement("button");
+  randomBtn.id = "random";
+  randomBtn.type = "button";
+  randomBtn.textContent = "🎲 Випадковий";
+  randomBtn.addEventListener("click", () => {
+    fetchRandomCharacter();
+  });
+  controls.appendChild(randomBtn);
+
   // --- п.5 Тільки обрані ---
-  const favLabel = document.createElement('label');
-  const onlyFav = document.createElement('input');
-  onlyFav.type = 'checkbox';
-  onlyFav.id = 'only-favorites';
+  const favLabel = document.createElement("label");
+  const onlyFav = document.createElement("input");
+  onlyFav.type = "checkbox";
+  onlyFav.id = "only-favorites";
   onlyFav.checked = state.onlyFavorites;
-  // TODO крок 4: change -> state.onlyFavorites + render()
-  onlyFav.addEventListener('change', () => {
-    // TODO: п.5
+  // п.5: чекбокс показує лише обрані з поточної сторінки
+  onlyFav.addEventListener("change", () => {
+    state.onlyFavorites = onlyFav.checked;
+    render();
   });
   favLabel.appendChild(onlyFav);
-  favLabel.appendChild(document.createTextNode(' Тільки обрані'));
+  favLabel.appendChild(document.createTextNode(" Тільки обрані"));
   controls.appendChild(favLabel);
 
+  // --- бонус: фільтр за статусом на клієнті (Alive / Dead / unknown) ---
+  const statusLabel = document.createElement("label");
+  statusLabel.appendChild(document.createTextNode("Статус: "));
+  const statusSelect = document.createElement("select");
+  statusSelect.id = "status-filter";
+  const statusOptions = [
+    ["", "Всі"],
+    ["Alive", "Alive"],
+    ["Dead", "Dead"],
+    ["unknown", "unknown"],
+  ];
+  statusOptions.forEach(([value, label]) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    if (state.statusFilter === value) opt.selected = true;
+    statusSelect.appendChild(opt);
+  });
+  statusSelect.addEventListener("change", () => {
+    state.statusFilter = statusSelect.value;
+    render();
+  });
+  statusLabel.appendChild(statusSelect);
+  controls.appendChild(statusLabel);
+
   // --- п.6 Нотатка ---
-  const noteForm = document.createElement('form');
-  noteForm.id = 'note-form';
-  const noteInput = document.createElement('input');
-  noteInput.name = 'note';
+  const noteForm = document.createElement("form");
+  noteForm.id = "note-form";
+  const noteInput = document.createElement("input");
+  noteInput.name = "note";
   noteInput.placeholder = state.selectedId
-    ? 'Нотатка для #' + state.selectedId
-    : 'Оберіть картку для нотатки';
-  const noteBtn = document.createElement('button');
-  noteBtn.type = 'submit';
-  noteBtn.textContent = 'Зберегти';
+    ? "Нотатка для #" + state.selectedId
+    : "Оберіть картку для нотатки";
+  const noteBtn = document.createElement("button");
+  noteBtn.type = "submit";
+  noteBtn.textContent = "Зберегти";
   noteForm.appendChild(noteInput);
   noteForm.appendChild(noteBtn);
-  // TODO крок 5: submit -> валідація, save в state.notes + localStorage (preventDefault)
-  noteForm.addEventListener('submit', (e) => {
+  // п.6: зберігає текст для обраної картки; порожній -> <p class="error">
+  noteForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    // TODO: п.6
+    const value = new FormData(noteForm).get("note");
+    const text = typeof value === "string" ? value.trim() : "";
+    if (!text) {
+      state.noteError = "Введіть нотатку";
+      render();
+      return;
+    }
+    if (!state.selectedId) {
+      state.noteError = "Оберіть картку для нотатки";
+      render();
+      return;
+    }
+    state.notes[state.selectedId] = text;
+    saveNotes();
+    state.noteError = null;
+    render();
   });
   controls.appendChild(noteForm);
 
   if (state.noteError) {
-    controls.appendChild(el('p', 'error', state.noteError));
+    controls.appendChild(el("p", "error", state.noteError));
   }
 
   return controls;
 }
 
 // Список карток (п.1 + п.2 база)
-function renderList() {
-  const list = el('div', 'list');
+function buildList() {
+  const list = el("div", "list");
 
   let items = state.characters;
   // п.5: фільтр "тільки обрані" — з поточної сторінки
   if (state.onlyFavorites) {
     items = items.filter((c) => state.favorites.includes(c.id));
   }
+  // бонус: фільтр за статусом — тільки на клієнті, без нового запиту
+  if (state.statusFilter) {
+    items = items.filter((c) => c.status === state.statusFilter);
+  }
 
   items.forEach((character) => {
-    list.appendChild(renderCard(character));
+    list.appendChild(buildCard(character));
   });
 
   return list;
 }
 
 // Картка (п.2 контракт: .card, data-id, img, .name, статус і вид)
-function renderCard(character) {
-  const card = el('div', 'card');
+function buildCard(character) {
+  const card = el("div", "card");
   card.dataset.id = String(character.id);
 
-  if (state.selectedId === character.id) card.classList.add('selected');
-  if (state.favorites.includes(character.id)) card.classList.add('favorite');
+  if (state.selectedId === character.id) card.classList.add("selected");
+  if (state.favorites.includes(character.id)) card.classList.add("favorite");
 
-  const img = document.createElement('img');
+  const img = document.createElement("img");
   img.src = character.image;
   img.alt = character.name;
   card.appendChild(img);
 
-  card.appendChild(el('div', 'name', character.name));
-  card.appendChild(el('div', 'meta', character.status + ' — ' + character.species));
+  card.appendChild(el("div", "name", character.name));
+  card.appendChild(
+    el("div", "meta", character.status + " — " + character.species),
+  );
 
   // Нотатка, якщо є (п.6)
   if (state.notes[character.id]) {
-    card.appendChild(el('div', 'note', state.notes[character.id]));
+    card.appendChild(el("div", "note", state.notes[character.id]));
   }
 
-  // TODO крок 4: button.fav (додати/прибрати favorite + localStorage)
-  const favBtn = document.createElement('button');
-  favBtn.type = 'button';
-  favBtn.className = 'fav';
-  favBtn.textContent = state.favorites.includes(character.id) ? '★' : '☆';
-  favBtn.addEventListener('click', (ev) => {
+  // п.5: клік додає/прибирає id з масиву обраних + localStorage
+  const favBtn = document.createElement("button");
+  favBtn.type = "button";
+  favBtn.className = "fav";
+  favBtn.textContent = state.favorites.includes(character.id) ? "★" : "☆";
+  favBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    // TODO: п.5
+    if (state.favorites.includes(character.id)) {
+      state.favorites = state.favorites.filter((id) => id !== character.id);
+    } else {
+      state.favorites = [...state.favorites, character.id];
+    }
+    saveFavorites();
+    render();
   });
   card.appendChild(favBtn);
 
-  // TODO крок 2: клік по картці -> state.selectedId + render()
-  card.addEventListener('click', () => {
-    // TODO: п.2
+  // п.2: клік по картці -> обрана для нотатки (клас selected)
+  card.addEventListener("click", () => {
+    state.selectedId = state.selectedId === character.id ? null : character.id;
+    state.noteError = null;
+    render();
   });
 
   return card;
 }
 
 // ---------- INIT ----------
-fetchCharacters(API_BASE);
+// бонус: відновлюємо пошук з #name=... при старті / кнопках назад-вперед
+state.search = readSearchFromHash();
+window.addEventListener("hashchange", () => {
+  const fromHash = readSearchFromHash();
+  if (fromHash === state.search) return;
+  state.search = fromHash;
+  state.selectedId = null;
+  state.noteError = null;
+  fetchCharacters(buildUrl());
+});
+fetchCharacters(buildUrl());
