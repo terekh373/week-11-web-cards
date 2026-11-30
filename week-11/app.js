@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-3: Завантаження + Картка + Пошук (п.1-п.3 ТЗ)
+/* Картотека Ріка і Морті — Крок 1-4: Завантаження + Картка + Пошук + Пагінація (п.1-п.4 ТЗ)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -170,12 +170,18 @@ function buildControls() {
   nextBtn.type = "button";
   nextBtn.textContent = "Next →";
   nextBtn.disabled = !state.info.next;
-  // TODO крок 3: кліки -> fetchCharacters(state.info.prev / next)
+  // п.4: працюють через info.next / info.prev, disabled коли сторінки нема
   prevBtn.addEventListener("click", () => {
-    // TODO: п.4
+    if (!state.info.prev) return;
+    state.selectedId = null;
+    state.noteError = null;
+    fetchCharacters(state.info.prev);
   });
   nextBtn.addEventListener("click", () => {
-    // TODO: п.4
+    if (!state.info.next) return;
+    state.selectedId = null;
+    state.noteError = null;
+    fetchCharacters(state.info.next);
   });
   pager.appendChild(prevBtn);
   pager.appendChild(nextBtn);
