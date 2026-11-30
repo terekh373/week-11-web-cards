@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1: Завантаження (п.1 ТЗ)
+/* Картотека Ріка і Морті — Крок 1-2: Завантаження + Картка (п.1-п.2 ТЗ)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -270,9 +270,11 @@ function buildCard(character) {
   });
   card.appendChild(favBtn);
 
-  // TODO крок 2: клік по картці -> state.selectedId + render()
+  // п.2: клік по картці -> обрана для нотатки (клас selected)
   card.addEventListener("click", () => {
-    // TODO: п.2
+    state.selectedId = state.selectedId === character.id ? null : character.id;
+    state.noteError = null;
+    render();
   });
 
   return card;
