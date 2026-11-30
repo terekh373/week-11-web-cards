@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-3: статус + #name + random (п.1-п.6 ТЗ + бонуси)
+/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-4: статус + #name + random + abort (п.1-п.6 ТЗ + бонуси)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -73,10 +73,13 @@ function el(tag, className, text) {
 }
 
 // ---------- API (п.1 ТЗ) ----------
+// бонус 4: AbortController — скасовуємо попередній запит при швидкому пошуку/пагінації,
+// щоб старий повільний ответ не затирав новий (демо: Slow 3G + 3 сабміти -> 2 canceled)
 async function fetchCharacters(url) {
   // бонус 4: скасовуємо попередній запит при швидкому пошуку/пагінації
   if (currentController) currentController.abort();
-  currentController = new AbortController();
+  const controller = new AbortController();
+  currentController = controller;
 
   state.loading = true;
   state.error = null;
@@ -84,7 +87,7 @@ async function fetchCharacters(url) {
   render();
 
   try {
-    const response = await fetch(url, { signal: currentController.signal });
+    const response = await fetch(url, { signal: controller.signal });
 
     // 404 на пошук — це НЕ помилка мережі, а "порожньо" (п.3)
     if (response.status === 404) {
@@ -107,8 +110,11 @@ async function fetchCharacters(url) {
     state.error = err && err.message ? err.message : "Сталася помилка";
     state.characters = [];
   } finally {
-    state.loading = false;
-    render();
+    // бонус 4: старий скасований запит не гасить лоадер нового
+    if (currentController === controller) {
+      state.loading = false;
+      render();
+    }
   }
 }
 
@@ -151,7 +157,8 @@ function writeSearchToHash() {
 // ---------- бонус: випадковий персонаж (/api/character/N) ----------
 async function fetchRandomCharacter() {
   if (currentController) currentController.abort();
-  currentController = new AbortController();
+  const controller = new AbortController();
+  currentController = controller;
 
   state.loading = true;
   state.error = null;
@@ -161,7 +168,7 @@ async function fetchRandomCharacter() {
   try {
     const randomId = Math.floor(Math.random() * 826) + 1; // всього 826 персонажів
     const response = await fetch(API_BASE + "/" + randomId, {
-      signal: currentController.signal,
+      signal: controller.signal,
     });
     if (!response.ok) {
       throw new Error("Помилка завантаження: " + response.status);
@@ -179,8 +186,10 @@ async function fetchRandomCharacter() {
     state.error = err && err.message ? err.message : "Сталася помилка";
     state.characters = [];
   } finally {
-    state.loading = false;
-    render();
+    if (currentController === controller) {
+      state.loading = false;
+      render();
+    }
   }
 }
 
