@@ -45,6 +45,8 @@ h1 { margin: 0 0 12px; }
 button { cursor: pointer; }
 button:disabled { opacity: .4; cursor: default; }
 .loading { font-style: italic; }
+.loading-more { font-style: italic; text-align: center; padding: 12px; }
+#scroll-sentinel { height: 1px; }
 .error { color: #b91c1c; }
 .empty { color: #555; }
 .fav { margin-top: 8px; }

@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-4: статус + #name + random + abort (п.1-п.6 ТЗ + бонуси)
+/* Картотека Ріка і Морті — фіча: нескінченний скрол (п.1-п.6 ТЗ + бонуси, п.4 сумісно)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -60,6 +60,8 @@ const state = {
   notes: loadNotes(), // п.6: { id: текст }
   noteError: null, // п.6: "Введіть нотатку"
   statusFilter: "", // бонус: "", "Alive", "Dead", "unknown" — фільтр на клієнті
+  loadingMore: false, // нескінченний скрол: догрузка наступної сторінки
+  infiniteScroll: true, // перемикач режиму скролу
 };
 
 let currentController = null; // бонус 4: скасування попереднього запиту
@@ -154,6 +156,54 @@ function writeSearchToHash() {
   }
 }
 
+let scrollObserver = null;
+
+// ---------- фіча: нескінченний скрол (append наступної сторінки) ----------
+async function fetchNextPage() {
+  if (state.loading || state.loadingMore) return;
+  if (!state.infiniteScroll) return;
+  if (!state.info.next) return;
+
+  state.loadingMore = true;
+  renderMoreLoader();
+
+  try {
+    const response = await fetch(state.info.next);
+    if (!response.ok) {
+      throw new Error("Помилка завантаження: " + response.status);
+    }
+    const data = await response.json();
+    // append, а не replace: лінива підгрузка
+    const seen = new Set(state.characters.map((c) => c.id));
+    const fresh = (data.results || []).filter((c) => !seen.has(c.id));
+    state.characters = [...state.characters, ...fresh];
+    state.info = data.info || { next: null, prev: state.info.prev, pages: 1 };
+  } catch (err) {
+    state.error = err && err.message ? err.message : "Сталася помилка";
+  } finally {
+    state.loadingMore = false;
+    render();
+  }
+}
+
+function renderMoreLoader() {
+  const old = document.querySelector(".loading-more");
+  if (old) return;
+  const app = document.getElementById("app");
+  if (app) app.appendChild(el("p", "loading-more", "Завантаження…"));
+}
+
+function observeSentinel() {
+  if (scrollObserver) scrollObserver.disconnect();
+  if (!state.infiniteScroll) return;
+  const sentinel = document.getElementById("scroll-sentinel");
+  if (!sentinel) return;
+  scrollObserver = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting) fetchNextPage();
+  });
+  scrollObserver.observe(sentinel);
+}
+
 // ---------- бонус: випадковий персонаж (/api/character/N) ----------
 async function fetchRandomCharacter() {
   if (currentController) currentController.abort();
@@ -218,6 +268,19 @@ function render() {
   }
 
   app.appendChild(buildList());
+
+  // фіча: сентинел для лінивої підгрузки (п.4 кнопки лишаємо для сумісності)
+  if (state.infiniteScroll && state.info.next) {
+    const sentinel = el("div", null, null);
+    sentinel.id = "scroll-sentinel";
+    app.appendChild(sentinel);
+    if (state.loadingMore) {
+      app.appendChild(el("p", "loading-more", "Завантаження…"));
+    }
+    observeSentinel();
+  }
+
+  return;
 }
 
 // Панель: search-form, prev/next, only-favorites, note-form
@@ -287,6 +350,20 @@ function buildControls() {
     fetchRandomCharacter();
   });
   controls.appendChild(randomBtn);
+
+  // --- фіча: перемикач нескінченного скролу ---
+  const scrollLabel = document.createElement("label");
+  const scrollToggle = document.createElement("input");
+  scrollToggle.type = "checkbox";
+  scrollToggle.id = "infinite-scroll";
+  scrollToggle.checked = state.infiniteScroll;
+  scrollToggle.addEventListener("change", () => {
+    state.infiniteScroll = scrollToggle.checked;
+    render();
+  });
+  scrollLabel.appendChild(scrollToggle);
+  scrollLabel.appendChild(document.createTextNode(" Нескінченний скрол"));
+  controls.appendChild(scrollLabel);
 
   // --- п.5 Тільки обрані ---
   const favLabel = document.createElement("label");
