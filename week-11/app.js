@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-6 + бонус 1: статус-фільтр (п.1-п.6 ТЗ + бонуси)
+/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-2: статус + #name (п.1-п.6 ТЗ + бонуси)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -120,6 +120,34 @@ function buildUrl() {
   return qs ? API_BASE + "?" + qs : API_BASE;
 }
 
+// ---------- бонус: пошук в адресі (#name=...) ----------
+function readSearchFromHash() {
+  try {
+    const hash = window.location.hash.slice(1); // без #
+    const name = new URLSearchParams(hash).get("name");
+    return name ? name.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function writeSearchToHash() {
+  try {
+    const base = window.location.pathname + window.location.search;
+    if (!state.search) {
+      history.replaceState(null, "", base);
+    } else {
+      history.replaceState(
+        null,
+        "",
+        base + "#name=" + encodeURIComponent(state.search),
+      );
+    }
+  } catch {
+    // ignore — хеш не критичний
+  }
+}
+
 // ---------- RENDER: єдина функція, малює все зі state ----------
 function render() {
   const app = document.getElementById("app");
@@ -165,11 +193,13 @@ function buildControls() {
   searchForm.appendChild(searchInput);
   searchForm.appendChild(searchBtn);
   // п.3: submit -> запит до API з ?name=, повернення на першу сторінку
+  // бонус: + зберігаємо запит в #name=...
   searchForm.addEventListener("submit", (e) => {
     e.preventDefault();
     state.search = searchInput.value.trim();
     state.selectedId = null;
     state.noteError = null;
+    writeSearchToHash();
     fetchCharacters(buildUrl());
   });
   controls.appendChild(searchForm);
@@ -357,4 +387,14 @@ function buildCard(character) {
 }
 
 // ---------- INIT ----------
-fetchCharacters(API_BASE);
+// бонус: відновлюємо пошук з #name=... при старті / кнопках назад-вперед
+state.search = readSearchFromHash();
+window.addEventListener("hashchange", () => {
+  const fromHash = readSearchFromHash();
+  if (fromHash === state.search) return;
+  state.search = fromHash;
+  state.selectedId = null;
+  state.noteError = null;
+  fetchCharacters(buildUrl());
+});
+fetchCharacters(buildUrl());
