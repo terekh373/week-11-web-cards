@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-4: Завантаження + Картка + Пошук + Пагінація (п.1-п.4 ТЗ)
+/* Картотека Ріка і Морті — Крок 1-5: + Обрані (п.1-п.5 ТЗ)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -27,6 +27,14 @@ function loadNotes() {
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+function saveFavorites() {
+  try {
+    localStorage.setItem("favorites", JSON.stringify(state.favorites));
+  } catch {
+    // ignore quota errors — стан все одно в пам'яті
   }
 }
 
@@ -193,9 +201,10 @@ function buildControls() {
   onlyFav.type = "checkbox";
   onlyFav.id = "only-favorites";
   onlyFav.checked = state.onlyFavorites;
-  // TODO крок 4: change -> state.onlyFavorites + render()
+  // п.5: чекбокс показує лише обрані з поточної сторінки
   onlyFav.addEventListener("change", () => {
-    // TODO: п.5
+    state.onlyFavorites = onlyFav.checked;
+    render();
   });
   favLabel.appendChild(onlyFav);
   favLabel.appendChild(document.createTextNode(" Тільки обрані"));
@@ -268,14 +277,20 @@ function buildCard(character) {
     card.appendChild(el("div", "note", state.notes[character.id]));
   }
 
-  // TODO крок 4: button.fav (додати/прибрати favorite + localStorage)
+  // п.5: клік додає/прибирає id з масиву обраних + localStorage
   const favBtn = document.createElement("button");
   favBtn.type = "button";
   favBtn.className = "fav";
   favBtn.textContent = state.favorites.includes(character.id) ? "★" : "☆";
   favBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    // TODO: п.5
+    if (state.favorites.includes(character.id)) {
+      state.favorites = state.favorites.filter((id) => id !== character.id);
+    } else {
+      state.favorites = [...state.favorites, character.id];
+    }
+    saveFavorites();
+    render();
   });
   card.appendChild(favBtn);
 
