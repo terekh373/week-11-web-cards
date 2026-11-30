@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-2: Завантаження + Картка (п.1-п.2 ТЗ)
+/* Картотека Ріка і Морті — Крок 1-3: Завантаження + Картка + Пошук (п.1-п.3 ТЗ)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -148,10 +148,13 @@ function buildControls() {
   searchBtn.textContent = "Шукати";
   searchForm.appendChild(searchInput);
   searchForm.appendChild(searchBtn);
-  // TODO крок 2: submit -> state.search, fetch з ?name= (preventDefault)
+  // п.3: submit -> запит до API з ?name=, повернення на першу сторінку
   searchForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    // TODO: п.3
+    state.search = searchInput.value.trim();
+    state.selectedId = null;
+    state.noteError = null;
+    fetchCharacters(buildUrl());
   });
   controls.appendChild(searchForm);
 
