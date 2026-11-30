@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-6: всі обов'язкові пункти (п.1-п.6 ТЗ)
+/* Картотека Ріка і Морті — Крок 1-6 + бонус 1: статус-фільтр (п.1-п.6 ТЗ + бонуси)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -59,6 +59,7 @@ const state = {
   onlyFavorites: false, // п.5: чекбокс
   notes: loadNotes(), // п.6: { id: текст }
   noteError: null, // п.6: "Введіть нотатку"
+  statusFilter: "", // бонус: "", "Alive", "Dead", "unknown" — фільтр на клієнті
 };
 
 let currentController = null; // для бонусу AbortController (поки не використовуємо)
@@ -217,6 +218,31 @@ function buildControls() {
   favLabel.appendChild(document.createTextNode(" Тільки обрані"));
   controls.appendChild(favLabel);
 
+  // --- бонус: фільтр за статусом на клієнті (Alive / Dead / unknown) ---
+  const statusLabel = document.createElement("label");
+  statusLabel.appendChild(document.createTextNode("Статус: "));
+  const statusSelect = document.createElement("select");
+  statusSelect.id = "status-filter";
+  const statusOptions = [
+    ["", "Всі"],
+    ["Alive", "Alive"],
+    ["Dead", "Dead"],
+    ["unknown", "unknown"],
+  ];
+  statusOptions.forEach(([value, label]) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    if (state.statusFilter === value) opt.selected = true;
+    statusSelect.appendChild(opt);
+  });
+  statusSelect.addEventListener("change", () => {
+    state.statusFilter = statusSelect.value;
+    render();
+  });
+  statusLabel.appendChild(statusSelect);
+  controls.appendChild(statusLabel);
+
   // --- п.6 Нотатка ---
   const noteForm = document.createElement("form");
   noteForm.id = "note-form";
@@ -267,6 +293,10 @@ function buildList() {
   // п.5: фільтр "тільки обрані" — з поточної сторінки
   if (state.onlyFavorites) {
     items = items.filter((c) => state.favorites.includes(c.id));
+  }
+  // бонус: фільтр за статусом — тільки на клієнті, без нового запиту
+  if (state.statusFilter) {
+    items = items.filter((c) => c.status === state.statusFilter);
   }
 
   items.forEach((character) => {
