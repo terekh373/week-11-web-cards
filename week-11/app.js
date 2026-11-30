@@ -1,4 +1,4 @@
-/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-2: статус + #name (п.1-п.6 ТЗ + бонуси)
+/* Картотека Ріка і Морті — Крок 1-6 + бонуси 1-3: статус + #name + random (п.1-п.6 ТЗ + бонуси)
  * Правила з ТЗ (п.8), яких тримаємось вже зараз:
  * - один об'єкт стану (state) + одна функція render();
  * - події лише змінюють state і викликають render();
@@ -62,7 +62,7 @@ const state = {
   statusFilter: "", // бонус: "", "Alive", "Dead", "unknown" — фільтр на клієнті
 };
 
-let currentController = null; // для бонусу AbortController (поки не використовуємо)
+let currentController = null; // бонус 4: скасування попереднього запиту
 
 // ---------- helper для створення елементів (без innerHTML) ----------
 function el(tag, className, text) {
@@ -74,7 +74,7 @@ function el(tag, className, text) {
 
 // ---------- API (п.1 ТЗ) ----------
 async function fetchCharacters(url) {
-  // скасовуємо попередній запит (заготовка під бонус AbortController, п.1 чистий)
+  // бонус 4: скасовуємо попередній запит при швидкому пошуку/пагінації
   if (currentController) currentController.abort();
   currentController = new AbortController();
 
@@ -145,6 +145,42 @@ function writeSearchToHash() {
     }
   } catch {
     // ignore — хеш не критичний
+  }
+}
+
+// ---------- бонус: випадковий персонаж (/api/character/N) ----------
+async function fetchRandomCharacter() {
+  if (currentController) currentController.abort();
+  currentController = new AbortController();
+
+  state.loading = true;
+  state.error = null;
+  state.empty = false;
+  render();
+
+  try {
+    const randomId = Math.floor(Math.random() * 826) + 1; // всього 826 персонажів
+    const response = await fetch(API_BASE + "/" + randomId, {
+      signal: currentController.signal,
+    });
+    if (!response.ok) {
+      throw new Error("Помилка завантаження: " + response.status);
+    }
+    const data = await response.json();
+    // одиночний персонаж -> показуємо як список з 1 картки, без пагінації
+    state.characters = [data];
+    state.info = { next: null, prev: null, pages: 1 };
+    state.search = "";
+    writeSearchToHash();
+    state.selectedId = null;
+    state.noteError = null;
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    state.error = err && err.message ? err.message : "Сталася помилка";
+    state.characters = [];
+  } finally {
+    state.loading = false;
+    render();
   }
 }
 
@@ -232,6 +268,16 @@ function buildControls() {
   pager.appendChild(prevBtn);
   pager.appendChild(nextBtn);
   controls.appendChild(pager);
+
+  // --- бонус: випадковий персонаж ---
+  const randomBtn = document.createElement("button");
+  randomBtn.id = "random";
+  randomBtn.type = "button";
+  randomBtn.textContent = "🎲 Випадковий";
+  randomBtn.addEventListener("click", () => {
+    fetchRandomCharacter();
+  });
+  controls.appendChild(randomBtn);
 
   // --- п.5 Тільки обрані ---
   const favLabel = document.createElement("label");
